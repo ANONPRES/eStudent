@@ -92,7 +92,7 @@ services:
       <<: *environment
       SERVICE: gateway
     ports:
-      - "127.0.0.1:${PORT:-5000}:8080"
+      - "127.0.0.1:${PORT:-5200}:8080"
     depends_on:
       identity: {condition: service_healthy}
       directory: {condition: service_healthy}
