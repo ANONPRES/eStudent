@@ -18,5 +18,5 @@ CREATE INDEX IF NOT EXISTS message_thread ON messages(university_id,sender_id,re
 CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY,university_id INTEGER NOT NULL,author_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS announcement_reads(announcement_id INTEGER NOT NULL REFERENCES announcements(id) ON DELETE CASCADE,user_id INTEGER NOT NULL,PRIMARY KEY(announcement_id,user_id));
 CREATE TABLE IF NOT EXISTS attendance(id INTEGER PRIMARY KEY,university_id INTEGER NOT NULL,group_id INTEGER NOT NULL,student_id INTEGER NOT NULL,day TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('present','absent','excused')),marked_by INTEGER NOT NULL,UNIQUE(university_id,student_id,day));
-CREATE TABLE IF NOT EXISTS campus_settings(university_id INTEGER PRIMARY KEY,alert_active INTEGER NOT NULL DEFAULT 0,plan TEXT NOT NULL DEFAULT 'basic',premium_features TEXT NOT NULL DEFAULT '{}');`,
+CREATE TABLE IF NOT EXISTS campus_settings(university_id INTEGER PRIMARY KEY,alert_active INTEGER NOT NULL DEFAULT 0);`,
 }

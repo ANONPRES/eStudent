@@ -152,6 +152,5 @@ func demoData() map[string][]p.Row {
 	}
 	data["assignments"] = []p.Row{{"id": 1, "university_id": 1, "teacher_id": 6, "group_id": 1, "subject_id": 2, "title": "SQL: запити до бази даних", "body": "Створіть таблицю студентів і напишіть запити SELECT, JOIN та GROUP BY. Надішліть текст рішення або посилання на репозиторій.", "due": now.AddDate(0, 0, 3).Format("2006-01-02"), "created_at": now.Format(time.RFC3339)}}
 	data["announcements"] = []p.Row{{"id": 1, "university_id": 1, "author_id": 1, "title": "Консультація щодо зимової сесії", "body": "Консультація відбудеться у п’ятницю о 14:00 в аудиторії 205. Звертайтеся до деканату, якщо потрібні уточнення.", "created_at": now.Format(time.RFC3339)}}
-	data["messages"] = []p.Row{{"university_id": 1, "sender_id": 6, "recipient_id": 2, "body": "Добрий день! Завдання з баз даних уже опубліковано. Якщо виникнуть запитання — пишіть тут.", "created_at": now.Format(time.RFC3339), "read_at": nil}}
 	return data
 }

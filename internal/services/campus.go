@@ -1,7 +1,6 @@
 package services
 
 import (
-	"encoding/json"
 	p "estudent/internal/platform"
 	"fmt"
 	"net/http"
@@ -236,37 +235,5 @@ func Campus(a *p.App) {
 		}
 		a.Exec(r, "UPDATE campus_settings SET alert_active=? WHERE university_id=?", flag, u.UniversityID)
 		p.JSON(w, 200, p.Row{"active": active, "demo": true})
-	})
-	a.Handle("GET /subscription", func(w http.ResponseWriter, r *http.Request) {
-		u := a.User(r)
-		row := settings(r, u)
-		var features map[string]bool
-		p.Check(json.Unmarshal([]byte(p.Str(row["premium_features"])), &features))
-		p.JSON(w, 200, p.Row{"plan": row["plan"], "premium_features": features, "enforced": false, "payments_enabled": false})
-	})
-	a.Handle("PUT /subscription", func(w http.ResponseWriter, r *http.Request) {
-		u := a.Owner(r)
-		settings(r, u)
-		m := p.Body(w, r)
-		plan := p.Text(m, "plan")
-		if plan != "basic" && plan != "plus" {
-			p.Fail(400, "Тариф не знайдено.")
-		}
-		features := map[string]bool{}
-		if raw, ok := m["premium_features"].(map[string]any); ok {
-			for k, v := range raw {
-				if k != "homework" && k != "chat" && k != "reports" {
-					p.Fail(400, "Невідома можливість тарифу.")
-				}
-				flag, ok := v.(bool)
-				if !ok {
-					p.Fail(400, "Некоректне налаштування тарифу.")
-				}
-				features[k] = flag
-			}
-		}
-		encoded, _ := json.Marshal(features)
-		a.Exec(r, "UPDATE campus_settings SET plan=?,premium_features=? WHERE university_id=?", plan, string(encoded), u.UniversityID)
-		p.JSON(w, 200, p.Row{"ok": true, "enforced": false, "payments_enabled": false})
 	})
 }

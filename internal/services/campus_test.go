@@ -47,8 +47,8 @@ func TestChatPrivateThreadsAndRoles(t *testing.T) {
 	c.request(t, "POST", "/api/campus/messages", p.Row{"recipient_id": 6, "body": "Питання викладачу"}, 200)
 	c.login(t, "teacher")
 	messages := c.request(t, "GET", "/api/campus/messages?peer=2", nil, 200).([]any)
-	if len(messages) != 2 {
-		t.Fatalf("expected welcome and student message, got %d", len(messages))
+	if len(messages) != 1 {
+		t.Fatalf("expected student message, got %d", len(messages))
 	}
 	c.request(t, "POST", "/api/campus/messages", p.Row{"recipient_id": 2, "body": "Відповідь викладача"}, 200)
 	c.request(t, "POST", "/api/auth/login", p.Row{"email": "anna@demo.example", "password": "demo123"}, 200)
@@ -86,21 +86,17 @@ func TestDeanAnnouncementsAttendanceAndAlert(t *testing.T) {
 	c.login(t, "dean")
 	c.request(t, "PUT", "/api/campus/alert", p.Row{"active": false}, 200)
 }
-func TestTeacherGradesAndSubscriptionDraft(t *testing.T) {
+func TestTeacherGradePermissionsAndRemovedSubscription(t *testing.T) {
 	c := startCluster(t)
 	c.login(t, "teacher")
 	grade := c.request(t, "POST", "/api/grades/", p.Row{"student_id": 2, "subject_id": 2, "value": 5, "day": "2026-12-12", "work": "Захист ДЗ"}, 200).(map[string]any)
-	c.request(t, "PUT", "/api/campus/subscription", p.Row{"plan": "plus"}, 403)
 	c.login(t, "dean")
 	c.request(t, "POST", "/api/auth/teacher-accounts", p.Row{"teacher_id": 1, "email": "second@example.com", "password": "test123"}, 200)
 	c.request(t, "POST", "/api/auth/login", p.Row{"email": "second@example.com", "password": "test123"}, 200)
 	c.request(t, "DELETE", "/api/grades/"+p.Str(grade["id"]), p.Row{}, 403)
 	c.login(t, "dean")
-	c.request(t, "PUT", "/api/campus/subscription", p.Row{"plan": "plus", "premium_features": p.Row{"chat": true, "homework": true}}, 200)
+	c.request(t, "GET", "/api/campus/subscription", nil, 404)
+	c.request(t, "PUT", "/api/campus/subscription", p.Row{"plan": "plus"}, 404)
 	c.login(t, "student")
-	sub := c.request(t, "GET", "/api/campus/subscription", nil, 200).(map[string]any)
-	if sub["plan"] != "plus" || sub["enforced"] != false || sub["payments_enabled"] != false {
-		t.Fatal("subscription must stay non-enforcing draft")
-	}
 	c.request(t, "GET", "/api/campus/homework", nil, 200)
 }
