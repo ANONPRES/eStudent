@@ -1,0 +1,109 @@
+name: estudent-next
+x-service: &service
+  image: estudent-next:local
+  build: .
+  restart: unless-stopped
+  init: false
+  read_only: true
+  tmpfs:
+    - /tmp:mode=1777,size=32m
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [backend]
+  healthcheck:
+    test: [CMD, /estudent, healthcheck]
+    interval: 10s
+    timeout: 16s
+    start_period: 15s
+    retries: 5
+  environment: &environment
+    AUTH_SECRET: ${AUTH_SECRET:?Run scripts/init-env.sh first}
+    DEMO_MODE: ${DEMO_MODE:-true}
+    IDENTITY_URL: http://identity:8080
+    DIRECTORY_URL: http://directory:8080
+    SCHEDULE_URL: http://schedule:8080
+    GRADES_URL: http://grades:8080
+    CAMPUS_URL: http://campus:8080
+services:
+  bootstrap:
+    image: estudent-next:local
+    build: .
+    user: "0:0"
+    command: [bootstrap, --data-dir, /data, --source, /legacy/estudent.sqlite]
+    environment:
+      DEMO_MODE: ${DEMO_MODE:-true}
+    volumes:
+      - identity-data:/data/identity
+      - directory-data:/data/directory
+      - schedule-data:/data/schedule
+      - grades-data:/data/grades
+      - ./instance:/legacy:ro
+      - campus-data:/data/campus
+    networks: [backend]
+    restart: "no"
+  identity:
+    <<: *service
+    environment:
+      <<: *environment
+      SERVICE: identity
+      DB_PATH: /data/identity.sqlite
+    volumes: [identity-data:/data]
+    depends_on:
+      bootstrap: {condition: service_completed_successfully}
+  directory:
+    <<: *service
+    environment:
+      <<: *environment
+      SERVICE: directory
+      DB_PATH: /data/directory.sqlite
+    volumes: [directory-data:/data]
+    depends_on:
+      bootstrap: {condition: service_completed_successfully}
+  schedule:
+    <<: *service
+    environment:
+      <<: *environment
+      SERVICE: schedule
+      DB_PATH: /data/schedule.sqlite
+    volumes: [schedule-data:/data]
+    depends_on:
+      bootstrap: {condition: service_completed_successfully}
+  grades:
+    <<: *service
+    environment:
+      <<: *environment
+      SERVICE: grades
+      DB_PATH: /data/grades.sqlite
+    volumes: [grades-data:/data]
+    depends_on:
+      bootstrap: {condition: service_completed_successfully}
+  campus:
+    <<: *service
+    environment:
+      <<: *environment
+      SERVICE: campus
+      DB_PATH: /data/campus.sqlite
+    volumes: [campus-data:/data]
+    depends_on:
+      bootstrap: {condition: service_completed_successfully}
+  gateway:
+    <<: *service
+    environment:
+      <<: *environment
+      SERVICE: gateway
+    ports:
+      - "127.0.0.1:${PORT:-5000}:8080"
+    depends_on:
+      identity: {condition: service_healthy}
+      directory: {condition: service_healthy}
+      schedule: {condition: service_healthy}
+      grades: {condition: service_healthy}
+      campus: {condition: service_healthy}
+volumes:
+  identity-data:
+  directory-data:
+  schedule-data:
+  grades-data:
+  campus-data:
+networks:
+  backend:

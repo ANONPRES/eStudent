@@ -1,0 +1,11 @@
+{
+  "name": "estudent-browser-tests",
+  "private": true,
+  "scripts": {
+    "test:e2e": "node tests/e2e.cjs",
+    "test:checkpoint": "node tests/checkpoint.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

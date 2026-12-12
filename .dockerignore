@@ -1,0 +1,11 @@
+.git
+.env
+instance
+bin
+__pycache__
+*.png
+*.py
+templates
+static
+.venv
+node_modules
