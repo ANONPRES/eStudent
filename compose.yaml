@@ -107,7 +107,7 @@ services:
       SERVICE: assistant
       DB_PATH: /data/assistant.sqlite
       OLLAMA_URL: http://ollama:11434
-      OLLAMA_MODEL: qwen3:1.7b
+      OLLAMA_MODEL: qwen3:4b
     volumes: [assistant-data:/data]
     depends_on:
       bootstrap: {condition: service_completed_successfully}

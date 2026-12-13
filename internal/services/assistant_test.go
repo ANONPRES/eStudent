@@ -13,7 +13,7 @@ func TestAssistantContextAndPrivateDemoSessions(t *testing.T) {
 	var payload p.Row
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/tags" {
-			p.JSON(w, 200, p.Row{"models": []p.Row{{"name": "qwen3:1.7b"}}})
+			p.JSON(w, 200, p.Row{"models": []p.Row{{"name": "qwen3:4b"}}})
 			return
 		}
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
@@ -102,5 +102,21 @@ func TestReportUsesActualSubmissionsAndGrades(t *testing.T) {
 	report := buildReport(students, grades, homework, &AIFilter{GroupID: 2, MinGrade: 3, MaxGrade: 4, Missing: true})
 	if len(report) != 1 || report[0]["name"] != "Олена" || report[0]["average"] != float64(4) || report[0]["missing_homework"] != 1 {
 		t.Fatalf("incorrect report: %#v", report)
+	}
+}
+
+func TestGreetingDoesNotExposeUnrelatedRequestDraft(t *testing.T) {
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p.JSON(w, 200, p.Row{"message": p.Row{"content": `{"answer":"Привіт! Чим можу допомогти?","intent":"answer","request_draft":{"category":"academic_record","purpose":"consultation"},"quiz":[{"question":"Зайве","options":["А","Б","В","Г"],"correct":0,"explanation":""}],"cards":[{"front":"Зайве","back":"Зайве"}]}`}, "done": true})
+	}))
+	defer model.Close()
+	t.Setenv("OLLAMA_URL", model.URL)
+	c := startCluster(t)
+	c.login(t, "student")
+	result := c.request(t, "POST", "/api/assistant/chat", p.Row{"message": "Привіт", "task": "auto"}, 200).(map[string]any)["result"].(map[string]any)
+	for _, key := range []string{"request_draft", "cards", "quiz", "report"} {
+		if _, exists := result[key]; exists {
+			t.Fatalf("greeting contains unsolicited %s: %#v", key, result)
+		}
 	}
 }
