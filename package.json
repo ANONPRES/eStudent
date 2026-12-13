@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "test:e2e": "node tests/e2e.cjs",
+    "test:assistant": "node tests/assistant.cjs",
     "test:checkpoint": "node tests/checkpoint.cjs"
   },
   "devDependencies": {

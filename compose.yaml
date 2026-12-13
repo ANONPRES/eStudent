@@ -24,6 +24,7 @@ x-service: &service
     SCHEDULE_URL: http://schedule:8080
     GRADES_URL: http://grades:8080
     CAMPUS_URL: http://campus:8080
+    ASSISTANT_URL: http://assistant:8080
 services:
   bootstrap:
     image: estudent-next:local
@@ -39,6 +40,7 @@ services:
       - grades-data:/data/grades
       - ./instance:/legacy:ro
       - campus-data:/data/campus
+      - assistant-data:/data/assistant
     networks: [backend]
     restart: "no"
   identity:
@@ -86,6 +88,30 @@ services:
     volumes: [campus-data:/data]
     depends_on:
       bootstrap: {condition: service_completed_successfully}
+  ollama:
+    image: ollama/ollama@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
+    restart: unless-stopped
+    cpus: 4
+    mem_limit: 6g
+    environment:
+      OLLAMA_NUM_PARALLEL: 1
+      OLLAMA_MAX_LOADED_MODELS: 1
+      OLLAMA_CONTEXT_LENGTH: 8192
+      OLLAMA_NO_CLOUD: "true"
+    volumes: [ollama-data:/root/.ollama]
+    networks: [backend]
+  assistant:
+    <<: *service
+    environment:
+      <<: *environment
+      SERVICE: assistant
+      DB_PATH: /data/assistant.sqlite
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: qwen3:1.7b
+    volumes: [assistant-data:/data]
+    depends_on:
+      bootstrap: {condition: service_completed_successfully}
+      ollama: {condition: service_started}
   gateway:
     <<: *service
     environment:
@@ -99,11 +125,15 @@ services:
       schedule: {condition: service_healthy}
       grades: {condition: service_healthy}
       campus: {condition: service_healthy}
+      assistant: {condition: service_healthy}
 volumes:
   identity-data:
   directory-data:
   schedule-data:
   grades-data:
   campus-data:
+  assistant-data:
+  ollama-data:
+    name: estudent-next-ollama-data
 networks:
   backend:

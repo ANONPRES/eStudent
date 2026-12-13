@@ -14,6 +14,9 @@ func Gateway(cfg p.Config) http.Handler {
 	mux := http.NewServeMux()
 	client := &http.Client{Timeout: 3 * time.Second}
 	routes := map[string]string{"auth": cfg.IdentityURL, "directory": cfg.DirectoryURL, "schedule": cfg.ScheduleURL, "grades": cfg.GradesURL}
+	if cfg.AssistantURL != "" {
+		routes["assistant"] = cfg.AssistantURL
+	}
 	if cfg.CampusURL != "" {
 		routes["campus"] = cfg.CampusURL
 	}
@@ -22,7 +25,11 @@ func Gateway(cfg p.Config) http.Handler {
 		p.Check(err)
 		prefix := "/api/" + name
 		proxy := httputil.NewSingleHostReverseProxy(target)
-		proxy.Transport = &http.Transport{ResponseHeaderTimeout: 10 * time.Second, IdleConnTimeout: 60 * time.Second}
+		timeout := 10 * time.Second
+		if name == "assistant" {
+			timeout = 170 * time.Second
+		}
+		proxy.Transport = &http.Transport{ResponseHeaderTimeout: timeout, IdleConnTimeout: 60 * time.Second}
 		proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
 			p.JSON(w, 503, p.Row{"error": "Сервіс тимчасово недоступний. Спробуйте ще раз."})
 		}
@@ -63,7 +70,7 @@ func Gateway(cfg p.Config) http.Handler {
 	assets := http.FileServer(http.Dir(cfg.WebDir))
 	mux.Handle("GET /static/", http.StripPrefix("/static/", assets))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		allowed := map[string]bool{"/": true, "/login": true, "/register": true, "/schedule": true, "/grades": true, "/teachers": true, "/groups": true, "/settings": true, "/homework": true, "/chat": true, "/announcements": true, "/attendance": true}
+		allowed := map[string]bool{"/": true, "/login": true, "/register": true, "/schedule": true, "/grades": true, "/teachers": true, "/groups": true, "/settings": true, "/homework": true, "/chat": true, "/announcements": true, "/attendance": true, "/assistant": true, "/requests": true, "/plans": true, "/demo": true}
 		if !allowed[r.URL.Path] {
 			http.NotFound(w, r)
 			return

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-var tables = map[string][]string{"identity": {"universities", "users"}, "directory": {"groups", "teachers", "subjects"}, "schedule": {"lessons"}, "grades": {"grades"}, "campus": {"assignments", "submissions", "messages", "announcements", "attendance", "campus_settings"}}
+var tables = map[string][]string{"identity": {"universities", "users"}, "directory": {"groups", "teachers", "subjects"}, "schedule": {"lessons"}, "grades": {"grades"}, "campus": {"assignments", "submissions", "messages", "announcements", "attendance", "campus_settings"}, "assistant": {"ai_faq", "ai_routes"}}
 
 // Bootstrap is an offline, one-shot migration. Running services never open another service's database.
 func Bootstrap(dir, source string, demo bool) error {
@@ -30,7 +30,7 @@ func Bootstrap(dir, source string, demo bool) error {
 			defer old.Exec("ROLLBACK")
 			for _, list := range tables {
 				for _, table := range list {
-					if table == "assignments" || table == "submissions" || table == "messages" || table == "announcements" || table == "attendance" || table == "campus_settings" {
+					if table == "assignments" || table == "submissions" || table == "messages" || table == "announcements" || table == "attendance" || table == "campus_settings" || table == "ai_faq" || table == "ai_routes" {
 						continue
 					}
 					rows, err := p.Query(context.Background(), old, "SELECT * FROM "+table)
@@ -115,6 +115,7 @@ func Bootstrap(dir, source string, demo bool) error {
 func demoData() map[string][]p.Row {
 	hash := p.Hash("demo123")
 	data := map[string][]p.Row{
+		"ai_faq":       {{"id": 1, "university_id": 1, "question": "Як отримати довідку про навчання?", "answer": "Відкрийте розділ «Заявки», оберіть довідку про навчання, укажіть призначення й надішліть заявку. Після погодження деканатом у картці заявки з’явиться електронний документ.", "enabled": 1}},
 		"universities": {{"id": 1, "name": "Подільський технічний університет", "code": "STU2026"}},
 		"users": {
 			{"id": 1, "university_id": 1, "name": "Марія Коваленко", "email": "dean@demo.example", "password": hash, "role": "dean", "group_id": nil},

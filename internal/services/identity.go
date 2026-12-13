@@ -13,7 +13,11 @@ func Identity(a *p.App) {
 	a.Health()
 	a.Handle("GET /config", func(w http.ResponseWriter, r *http.Request) { p.JSON(w, 200, p.Row{"demo": a.Demo}) })
 	login := func(w http.ResponseWriter, r *http.Request, row p.Row) {
-		p.Cookie(w, r, p.Sign(a.Secret, p.RowUser(row)))
+		claims := p.RowUser(row)
+		if a.Demo && p.Num(row["university_id"]) == 1 && (p.Str(row["email"]) == "student@demo.example" || p.Str(row["email"]) == "teacher@demo.example" || p.Str(row["email"]) == "dean@demo.example") {
+			claims.DemoSession = p.Random()
+		}
+		p.Cookie(w, r, p.Sign(a.Secret, claims))
 		p.JSON(w, 200, p.Public(row))
 	}
 	a.Handle("POST /login", func(w http.ResponseWriter, r *http.Request) {
@@ -43,7 +47,7 @@ func Identity(a *p.App) {
 		u := a.User(r)
 		row := p.Public(a.One(r, "SELECT * FROM users WHERE id=? AND university_id=?", u.ID, u.UniversityID))
 		uni := a.One(r, "SELECT * FROM universities WHERE id=?", u.UniversityID)
-		p.JSON(w, 200, p.Row{"user": row, "university": uni, "demo": a.Demo})
+		p.JSON(w, 200, p.Row{"user": row, "university": uni, "demo": a.Demo, "demo_session": u.DemoSession != ""})
 	})
 	a.Handle("GET /join-groups", func(w http.ResponseWriter, r *http.Request) {
 		code := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("code")))

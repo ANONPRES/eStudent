@@ -46,6 +46,8 @@ func startCluster(t *testing.T) *cluster {
 			Grades(a)
 		case "campus":
 			Campus(a)
+		case "assistant":
+			Assistant(a)
 		}
 		c.servers[name] = httptest.NewServer(a.Mux)
 	}
@@ -55,8 +57,9 @@ func startCluster(t *testing.T) *cluster {
 		a.ScheduleURL = c.servers["schedule"].URL
 		a.GradesURL = c.servers["grades"].URL
 		a.CampusURL = c.servers["campus"].URL
+		a.AssistantURL = c.servers["assistant"].URL
 	}
-	cfg := p.Config{Secret: secret, IdentityURL: c.servers["identity"].URL, DirectoryURL: c.servers["directory"].URL, ScheduleURL: c.servers["schedule"].URL, GradesURL: c.servers["grades"].URL, CampusURL: c.servers["campus"].URL, WebDir: "../../web"}
+	cfg := p.Config{Secret: secret, IdentityURL: c.servers["identity"].URL, DirectoryURL: c.servers["directory"].URL, ScheduleURL: c.servers["schedule"].URL, GradesURL: c.servers["grades"].URL, CampusURL: c.servers["campus"].URL, AssistantURL: c.servers["assistant"].URL, WebDir: "../../web"}
 	gateway := httptest.NewServer(Gateway(cfg))
 	c.base = gateway.URL
 	jar, _ := cookiejar.New(nil)

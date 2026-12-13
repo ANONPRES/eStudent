@@ -41,7 +41,7 @@ func main() {
 		return
 	}
 	service := p.Env("SERVICE", "gateway")
-	cfg := p.Config{Service: service, Addr: p.Env("LISTEN_ADDR", ":8080"), DBPath: p.Env("DB_PATH", filepath.Join("instance/services", service, service+".sqlite")), Secret: os.Getenv("AUTH_SECRET"), IdentityURL: p.Env("IDENTITY_URL", "http://identity:8080"), DirectoryURL: p.Env("DIRECTORY_URL", "http://directory:8080"), ScheduleURL: p.Env("SCHEDULE_URL", "http://schedule:8080"), GradesURL: p.Env("GRADES_URL", "http://grades:8080"), CampusURL: p.Env("CAMPUS_URL", "http://campus:8080"), WebDir: p.Env("WEB_DIR", "web"), Demo: p.Env("DEMO_MODE", "true") == "true"}
+	cfg := p.Config{Service: service, Addr: p.Env("LISTEN_ADDR", ":8080"), DBPath: p.Env("DB_PATH", filepath.Join("instance/services", service, service+".sqlite")), Secret: os.Getenv("AUTH_SECRET"), IdentityURL: p.Env("IDENTITY_URL", "http://identity:8080"), DirectoryURL: p.Env("DIRECTORY_URL", "http://directory:8080"), ScheduleURL: p.Env("SCHEDULE_URL", "http://schedule:8080"), GradesURL: p.Env("GRADES_URL", "http://grades:8080"), CampusURL: p.Env("CAMPUS_URL", "http://campus:8080"), AssistantURL: p.Env("ASSISTANT_URL", "http://assistant:8080"), WebDir: p.Env("WEB_DIR", "web"), Demo: p.Env("DEMO_MODE", "true") == "true"}
 	var handler http.Handler
 	var closeDB func()
 	if service == "gateway" {
@@ -67,10 +67,12 @@ func main() {
 			s.Grades(app)
 		case "campus":
 			s.Campus(app)
+		case "assistant":
+			s.Assistant(app)
 		}
 		handler = app.Mux
 	}
-	server := &http.Server{Addr: cfg.Addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
+	server := &http.Server{Addr: cfg.Addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 180 * time.Second, IdleTimeout: 60 * time.Second}
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)
 	go func() {

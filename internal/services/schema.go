@@ -19,4 +19,14 @@ CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY,university_id IN
 CREATE TABLE IF NOT EXISTS announcement_reads(announcement_id INTEGER NOT NULL REFERENCES announcements(id) ON DELETE CASCADE,user_id INTEGER NOT NULL,PRIMARY KEY(announcement_id,user_id));
 CREATE TABLE IF NOT EXISTS attendance(id INTEGER PRIMARY KEY,university_id INTEGER NOT NULL,group_id INTEGER NOT NULL,student_id INTEGER NOT NULL,day TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('present','absent','excused')),marked_by INTEGER NOT NULL,UNIQUE(university_id,student_id,day));
 CREATE TABLE IF NOT EXISTS campus_settings(university_id INTEGER PRIMARY KEY,alert_active INTEGER NOT NULL DEFAULT 0);`,
+	"assistant": `CREATE TABLE IF NOT EXISTS ai_chats(id INTEGER PRIMARY KEY,university_id INTEGER NOT NULL,user_id INTEGER NOT NULL,session_scope TEXT NOT NULL DEFAULT '',role TEXT NOT NULL,task TEXT NOT NULL,question TEXT NOT NULL,answer TEXT NOT NULL,structured TEXT NOT NULL DEFAULT '{}',input_tokens INTEGER NOT NULL DEFAULT 0,output_tokens INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS ai_notes(id INTEGER PRIMARY KEY,university_id INTEGER NOT NULL,user_id INTEGER NOT NULL,session_scope TEXT NOT NULL DEFAULT '',title TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS ai_faq(id INTEGER PRIMARY KEY,university_id INTEGER NOT NULL,question TEXT NOT NULL,answer TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS ai_routes(university_id INTEGER NOT NULL,category TEXT NOT NULL,department TEXT NOT NULL,PRIMARY KEY(university_id,category));
+CREATE TABLE IF NOT EXISTS document_requests(id INTEGER PRIMARY KEY,university_id INTEGER NOT NULL,user_id INTEGER NOT NULL,session_scope TEXT NOT NULL DEFAULT '',category TEXT NOT NULL,purpose TEXT NOT NULL,department TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'submitted',reply TEXT NOT NULL DEFAULT '',reviewed_by INTEGER,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS user_plans(university_id INTEGER NOT NULL,user_id INTEGER NOT NULL,plan TEXT NOT NULL CHECK(plan IN ('base','pro')),status TEXT NOT NULL DEFAULT 'active',updated_at TEXT NOT NULL,PRIMARY KEY(university_id,user_id));
+CREATE TABLE IF NOT EXISTS plan_requests(id INTEGER PRIMARY KEY,university_id INTEGER NOT NULL,user_id INTEGER NOT NULL,plan TEXT NOT NULL,created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS ai_calls(id INTEGER PRIMARY KEY,university_id INTEGER NOT NULL,user_id INTEGER NOT NULL,session_scope TEXT NOT NULL DEFAULT '',status TEXT NOT NULL,created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS ai_chat_owner ON ai_chats(university_id,user_id,session_scope,id);
+CREATE INDEX IF NOT EXISTS ai_calls_limit ON ai_calls(user_id,created_at);`,
 }

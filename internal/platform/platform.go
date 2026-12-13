@@ -33,11 +33,12 @@ type User struct {
 	UniversityID int64  `json:"university_id"`
 	GroupID      int64  `json:"group_id"`
 	Role         string `json:"role"`
+	DemoSession  string `json:"demo_session,omitempty"`
 	Expires      int64  `json:"exp"`
 }
 type Config struct {
-	Service, Addr, DBPath, Secret, IdentityURL, DirectoryURL, ScheduleURL, GradesURL, CampusURL, WebDir string
-	Demo                                                                                                bool
+	Service, Addr, DBPath, Secret, IdentityURL, DirectoryURL, ScheduleURL, GradesURL, CampusURL, AssistantURL, WebDir string
+	Demo                                                                                                              bool
 }
 type App struct {
 	Config

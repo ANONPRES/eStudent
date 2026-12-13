@@ -5,7 +5,7 @@ RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/estudent ./cmd/estudent \
- && mkdir -p /data/identity /data/directory /data/schedule /data/grades /data/campus
+ && mkdir -p /data/identity /data/directory /data/schedule /data/grades /data/campus /data/assistant
 
 FROM scratch AS runtime
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
