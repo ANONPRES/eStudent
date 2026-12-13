@@ -35,6 +35,15 @@ func TestAssistantContextAndPrivateDemoSessions(t *testing.T) {
 		t.Fatal("email unnecessary in context")
 	}
 	c.request(t, "POST", "/api/assistant/chat", p.Row{"message": "Поясни цю картку докладніше", "task": "auto"}, 200)
+	messages := payload["messages"].([]any)
+	last := messages[len(messages)-1].(map[string]any)
+	if last["role"] != "user" || last["content"] != "Поясни цю картку докладніше" {
+		t.Fatal("latest user message is not the final turn")
+	}
+	prior := messages[len(messages)-2].(map[string]any)["content"].(string)
+	if strings.HasPrefix(prior, "{") || strings.Contains(prior, `"intent"`) {
+		t.Fatal("history contains response protocol instead of readable context")
+	}
 	historyPayload, _ := json.Marshal(payload)
 	if !strings.Contains(string(historyPayload), "Мова запитів") {
 		t.Fatal("structured study-card context was lost")
