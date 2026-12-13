@@ -151,6 +151,9 @@ func demoData() map[string][]p.Row {
 			data["grades"] = append(data["grades"], p.Row{"university_id": 1, "student_id": student, "subject_id": i%5 + 1, "value": []int{5, 4, 5, 3, 4, 5}[(i+student)%6], "day": now.AddDate(0, 0, -i*2).Format("2006-01-02"), "author_id": 6, "work": []string{"Практична робота", "Контрольна робота", "Відповідь на семінарі"}[i%3]})
 		}
 	}
+	for _, score := range []struct{ student, value int }{{2, 95}, {3, 90}, {5, 87}} {
+		data["grades"] = append(data["grades"], p.Row{"university_id": 1, "student_id": score.student, "subject_id": 2, "value": score.value, "scale": 100, "day": now.Format("2006-01-02"), "author_id": 6, "work": "Підсумкова контрольна"})
+	}
 	data["assignments"] = []p.Row{{"id": 1, "university_id": 1, "teacher_id": 6, "group_id": 1, "subject_id": 2, "title": "SQL: запити до бази даних", "body": "Створіть таблицю студентів і напишіть запити SELECT, JOIN та GROUP BY. Надішліть текст рішення або посилання на репозиторій.", "due": now.AddDate(0, 0, 3).Format("2006-01-02"), "created_at": now.Format(time.RFC3339)}}
 	data["announcements"] = []p.Row{{"id": 1, "university_id": 1, "author_id": 1, "title": "Консультація щодо зимової сесії", "body": "Консультація відбудеться у п’ятницю о 14:00 в аудиторії 205. Звертайтеся до деканату, якщо потрібні уточнення.", "created_at": now.Format(time.RFC3339)}}
 	return data

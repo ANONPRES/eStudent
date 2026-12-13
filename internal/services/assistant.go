@@ -26,23 +26,32 @@ type AIQuiz struct {
 	Explanation string   `json:"explanation"`
 }
 type AIFilter struct {
-	GroupID  int64 `json:"group_id"`
-	MinGrade int64 `json:"min_grade"`
-	MaxGrade int64 `json:"max_grade"`
-	Missing  bool  `json:"missing"`
+	GroupID      int64   `json:"group_id"`
+	SubjectID    int64   `json:"subject_id,omitempty"`
+	MinGrade     float64 `json:"min_grade"`
+	MaxGrade     float64 `json:"max_grade"`
+	Scale        int64   `json:"scale,omitempty"`
+	Mode         string  `json:"mode,omitempty"`
+	HasMin       bool    `json:"has_min,omitempty"`
+	HasMax       bool    `json:"has_max,omitempty"`
+	MinExclusive bool    `json:"min_exclusive,omitempty"`
+	MaxExclusive bool    `json:"max_exclusive,omitempty"`
+	Missing      bool    `json:"missing"`
 }
 type AIDraft struct {
 	Category string `json:"category"`
 	Purpose  string `json:"purpose"`
 }
 type AIAnswer struct {
-	Answer string    `json:"answer"`
-	Intent string    `json:"intent"`
-	Cards  []AICard  `json:"cards,omitempty"`
-	Quiz   []AIQuiz  `json:"quiz,omitempty"`
-	Filter *AIFilter `json:"filter,omitempty"`
-	Draft  *AIDraft  `json:"request_draft,omitempty"`
-	Report []p.Row   `json:"report,omitempty"`
+	Answer      string    `json:"answer"`
+	Intent      string    `json:"intent"`
+	Cards       []AICard  `json:"cards,omitempty"`
+	Quiz        []AIQuiz  `json:"quiz,omitempty"`
+	Filter      *AIFilter `json:"filter,omitempty"`
+	Draft       *AIDraft  `json:"request_draft,omitempty"`
+	Report      []p.Row   `json:"report,omitempty"`
+	ReportScale int64     `json:"report_scale,omitempty"`
+	ReportMode  string    `json:"report_mode,omitempty"`
 }
 
 func scope(u p.User) string { return u.DemoSession }
@@ -332,6 +341,9 @@ func Assistant(a *p.App) {
 		if task == "" {
 			task = "auto"
 		}
+		if task == "auto" && isStudentReportQuestion(question) {
+			task = "report"
+		}
 		if !canTask(u, task) {
 			p.Fail(403, "Цей режим недоступний для вашої ролі.")
 		}
@@ -390,7 +402,7 @@ func Assistant(a *p.App) {
 				if i >= 12 {
 					break
 				}
-				compactGrades = append(compactGrades, p.Row{"subject_id": g["subject_id"], "value": g["value"], "work": shortText(p.Str(g["work"]), 60)})
+				compactGrades = append(compactGrades, p.Row{"subject_id": g["subject_id"], "value": g["value"], "scale": g["scale"], "work": shortText(p.Str(g["work"]), 60)})
 			}
 		}
 		compactHW := []p.Row{}
@@ -429,7 +441,7 @@ func Assistant(a *p.App) {
 		case "request":
 			instruction = "Підготуй request_draft. Типи: certificate — довідка про навчання; academic_record — академічна виписка з оцінками; agreement — погодження заяви; other — інше звернення. У purpose скопіюй причину з повідомлення українською, наприклад «для стипендії». Не використовуй англійських кодів у purpose. Якщо причини немає, залиш purpose порожнім і уточни її. Не надсилай і не погоджуй заявку."
 		case "report":
-			instruction = "Визнач фільтр відомості: group_id, min_grade, max_grade, missing. Рядки обчислює сервер. Оцінки означають середній бал від 2 до 5. Якщо обмеження балів не вказані, min_grade=0 і max_grade=0. Не вигадуй фільтрів."
+			instruction = "Визнач фільтр відомості: group_id, min_grade, max_grade, missing. Рядки обчислює сервер. Підтримуються scale=5 (оцінки 2–5) та scale=100 (бали 0–100). Не перетворюй оцінок між шкалами. mode=any — хоча б одна оцінка відповідає умові; mode=average — середній бал, лише коли користувач явно просить середній. Для «вище 90»: scale=100, min_grade=90, min_exclusive=true, has_min=true. Якщо обмеження не вказані, min_grade=0, max_grade=0, group_id=0, subject_id=0. Не вигадуй фільтрів."
 		case "quiz":
 			instruction = "Склади не більше двох коротких тестових запитань за конспектом або розмовою. Для кожного — рівно чотири варіанти, індекс правильної відповіді correct від 0 до 3 і коротке пояснення."
 		case "flashcards":
@@ -518,8 +530,11 @@ func Assistant(a *p.App) {
 				answer.Report = nil
 				answer.Answer = "Відомості інших студентів вам недоступні. Можу допомогти з вашими власними оцінками та завданнями."
 			} else {
+				answer.Filter = explicitReportFilter(question, answer.Filter, directory, grades)
 				answer.Report = buildReport(studentRows, grades, homework, answer.Filter)
-				answer.Answer = "Відомість сформовано сервером за доступними вам оцінками та домашніми завданнями. Без оцінок або без заданих ДЗ студент не вважається боржником автоматично."
+				answer.ReportScale = answer.Filter.Scale
+				answer.ReportMode = answer.Filter.Mode
+				answer.Answer = reportDescription(answer.Filter, len(answer.Report))
 			}
 		}
 		if answer.Draft != nil {
@@ -554,7 +569,7 @@ func assistantHistoryText(row p.Row) string {
 
 func aiOutputSchema() p.Row {
 	str := p.Row{"type": "string"}
-	return p.Row{"type": "object", "properties": p.Row{"answer": str, "intent": p.Row{"type": "string", "enum": []string{"answer", "study_plan", "quiz", "flashcards", "report", "faq", "request"}}, "cards": p.Row{"type": "array", "maxItems": 3, "items": p.Row{"type": "object", "properties": p.Row{"front": str, "back": str}, "required": []string{"front", "back"}}}, "quiz": p.Row{"type": "array", "maxItems": 2, "items": p.Row{"type": "object", "properties": p.Row{"question": str, "options": p.Row{"type": "array", "minItems": 4, "maxItems": 4, "items": str}, "correct": p.Row{"type": "integer", "minimum": 0, "maximum": 3}, "explanation": str}, "required": []string{"question", "options", "correct", "explanation"}}}, "filter": p.Row{"type": "object", "properties": p.Row{"group_id": p.Row{"type": "integer"}, "min_grade": p.Row{"type": "integer"}, "max_grade": p.Row{"type": "integer"}, "missing": p.Row{"type": "boolean"}}}, "request_draft": p.Row{"type": "object", "properties": p.Row{"category": p.Row{"type": "string", "enum": []string{"certificate", "academic_record", "agreement", "other"}}, "purpose": str}, "required": []string{"category", "purpose"}}}, "required": []string{"answer", "intent"}}
+	return p.Row{"type": "object", "properties": p.Row{"answer": str, "intent": p.Row{"type": "string", "enum": []string{"answer", "study_plan", "quiz", "flashcards", "report", "faq", "request"}}, "cards": p.Row{"type": "array", "maxItems": 3, "items": p.Row{"type": "object", "properties": p.Row{"front": str, "back": str}, "required": []string{"front", "back"}}}, "quiz": p.Row{"type": "array", "maxItems": 2, "items": p.Row{"type": "object", "properties": p.Row{"question": str, "options": p.Row{"type": "array", "minItems": 4, "maxItems": 4, "items": str}, "correct": p.Row{"type": "integer", "minimum": 0, "maximum": 3}, "explanation": str}, "required": []string{"question", "options", "correct", "explanation"}}}, "filter": p.Row{"type": "object", "properties": p.Row{"group_id": p.Row{"type": "integer"}, "min_grade": p.Row{"type": "number"}, "max_grade": p.Row{"type": "number"}, "scale": p.Row{"type": "integer", "enum": []int{5, 100}}, "subject_id": p.Row{"type": "integer"}, "mode": p.Row{"type": "string", "enum": []string{"any", "average"}}, "min_exclusive": p.Row{"type": "boolean"}, "max_exclusive": p.Row{"type": "boolean"}, "has_min": p.Row{"type": "boolean"}, "has_max": p.Row{"type": "boolean"}, "missing": p.Row{"type": "boolean"}}}, "request_draft": p.Row{"type": "object", "properties": p.Row{"category": p.Row{"type": "string", "enum": []string{"certificate", "academic_record", "agreement", "other"}}, "purpose": str}, "required": []string{"category", "purpose"}}}, "required": []string{"answer", "intent"}}
 }
 func aiTaskSchema(task, role string) p.Row {
 	schema := aiOutputSchema()
@@ -596,62 +611,4 @@ func aiTaskSchema(task, role string) p.Row {
 		return p.Row{"oneOf": variants}
 	}
 	return schema
-}
-
-func buildReport(students, grades []p.Row, homework p.Row, filter *AIFilter) []p.Row {
-	if filter == nil {
-		filter = &AIFilter{}
-	}
-	assignments := rowList(homework["assignments"])
-	subs := rowList(homework["submissions"])
-	out := []p.Row{}
-	for _, student := range students {
-		id := p.Num(student["id"])
-		group := p.Num(student["group_id"])
-		if filter.GroupID > 0 && filter.GroupID != group {
-			continue
-		}
-		var sum, count int64
-		for _, g := range grades {
-			if p.Num(g["student_id"]) == id {
-				sum += p.Num(g["value"])
-				count++
-			}
-		}
-		average := float64(0)
-		if count > 0 {
-			average = float64(sum) / float64(count)
-		}
-		missing := 0
-		for _, assignment := range assignments {
-			if p.Num(assignment["group_id"]) != group {
-				continue
-			}
-			submitted := false
-			for _, sub := range subs {
-				if p.Num(sub["student_id"]) == id && p.Num(sub["assignment_id"]) == p.Num(assignment["id"]) {
-					submitted = true
-					break
-				}
-			}
-			if !submitted {
-				missing++
-			}
-		}
-		if filter.MinGrade >= 2 && (count == 0 || average < float64(filter.MinGrade)) {
-			continue
-		}
-		if filter.MaxGrade >= 2 && (count == 0 || average > float64(filter.MaxGrade)) {
-			continue
-		}
-		if filter.Missing && missing == 0 {
-			continue
-		}
-		var avg any
-		if count > 0 {
-			avg = average
-		}
-		out = append(out, p.Row{"student_id": id, "name": student["name"], "group_id": group, "average": avg, "grade_count": count, "missing_homework": missing})
-	}
-	return out
 }
